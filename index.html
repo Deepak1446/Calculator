@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- CSS: colors live in variables so light/dark themes are easy ---------- */
+  :root {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    --bg: #e9edf1;
+    --body: #ffffff;
+    --screen: #f1f4f7;
+    --ink: #18232d;
+    --muted: #6b7a88;
+    --key: #f1f4f7;
+    --key-hover: #e4e9ee;
+    --op: #1f6f78;
+    --op-hover: #185a62;
+    --op-ink: #ffffff;
+    --eq: #f2b33d;
+    --eq-hover: #e3a12a;
+    --eq-ink: #2a1d00;
+    --clear: #c2412d;
+    --shadow: 0 1px 2px rgba(20,35,45,.08), 0 14px 34px rgba(20,35,45,.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10161b; --body: #1a222a; --screen: #11181e; --ink: #e8eef3; --muted: #8b9aa8;
+      --key: #26313b; --key-hover: #303d49; --op: #3aa0ab; --op-hover: #4bb2bd; --op-ink: #06181b;
+      --clear: #ff8a75; --shadow: 0 14px 34px rgba(0,0,0,.45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10161b; --body: #1a222a; --screen: #11181e; --ink: #e8eef3; --muted: #8b9aa8;
+    --key: #26313b; --key-hover: #303d49; --op: #3aa0ab; --op-hover: #4bb2bd; --op-ink: #06181b;
+    --clear: #ff8a75; --shadow: 0 14px 34px rgba(0,0,0,.45);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  /* The calculator body */
+  .calculator {
+    width: min(360px, 100%);
+    padding: 16px;
+    background: var(--body);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  /* The display screen */
+  .display {
+    min-height: 104px;
+    margin-bottom: 14px;
+    padding: 14px 18px;
+    background: var(--screen);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+  .history { min-height: 1.4em; color: var(--muted); font-size: 1rem; font-weight: 500; }
+  .value {
+    font-size: 2.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    text-align: right;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .value[data-size="m"] { font-size: 2rem; }
+  .value[data-size="s"] { font-size: 1.4rem; }
+
+  /* The button grid: 4 equal columns */
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .keys button {
+    height: 64px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--key);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.4rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .12s, transform .08s;
+  }
+  .keys button:hover { background: var(--key-hover); }
+  .keys button:active { transform: scale(.96); }
+  .keys button:focus-visible { outline: 3px solid var(--op); outline-offset: 2px; }
+
+  .keys .op { background: var(--op); color: var(--op-ink); }
+  .keys .op:hover { background: var(--op-hover); }
+  .keys .clear { color: var(--clear); }
+  .keys .equals { background: var(--eq); color: var(--eq-ink); grid-row: span 2; height: auto; }
+  .keys .equals:hover { background: var(--eq-hover); }
+  .keys .zero { grid-column: span 2; }
+</style>
+</head>
+<body>
+
+<!-- ---------- HTML: the structure ---------- -->
+<main class="calculator">
+  <div class="display" aria-live="polite">
+    <div class="history" id="history"></div>
+    <div class="value" id="value" data-size="l">0</div>
+  </div>
+
+  <div class="keys">
+    <button class="clear" data-action="clear" aria-label="Clear">C</button>
+    <button data-action="backspace" aria-label="Delete last digit">⌫</button>
+    <button class="op" data-op="/" aria-label="Divide">÷</button>
+    <button class="op" data-op="*" aria-label="Multiply">×</button>
+
+    <button data-digit="7">7</button>
+    <button data-digit="8">8</button>
+    <button data-digit="9">9</button>
+    <button class="op" data-op="-" aria-label="Subtract">−</button>
+
+    <button data-digit="4">4</button>
+    <button data-digit="5">5</button>
+    <button data-digit="6">6</button>
+    <button class="op" data-op="+" aria-label="Add">+</button>
+
+    <button data-digit="1">1</button>
+    <button data-digit="2">2</button>
+    <button data-digit="3">3</button>
+    <button class="equals" data-action="equals" aria-label="Equals">=</button>
+
+    <button class="zero" data-digit="0">0</button>
+    <button data-action="decimal" aria-label="Decimal point">.</button>
+  </div>
+</main>
+
+<script>
+  /* ---------- JavaScript: the behavior ---------- */
+
+  const valueEl = document.getElementById("value");
+  const historyEl = document.getElementById("history");
+  const SYMBOL = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+  // The calculator's memory
+  let current = "0";        // the number on the screen (kept as text)
+  let previous = null;      // the first number, saved when an operator is pressed
+  let operator = null;      // "+", "-", "*" or "/"
+  let waiting = false;      // true right after an operator: the next digit starts a new number
+  let justEvaluated = false;// true right after "=": the next digit starts fresh
+  let error = false;
+  let historyText = "";
+
+  // Do the math for one pair of numbers
+  function calculate(a, b, op) {
+    if (op === "+") return a + b;
+    if (op === "-") return a - b;
+    if (op === "*") return a * b;
+    if (op === "/") return b === 0 ? null : a / b;   // null means "can't divide by zero"
+  }
+
+  // Tidy up results like 0.1 + 0.2 = 0.30000000000000004
+  function format(n) {
+    return String(parseFloat(n.toPrecision(12)));
+  }
+
+  // Draw the current state on the screen
+  function render() {
+    valueEl.textContent = current;
+    historyEl.textContent = historyText;
+    const len = current.length;
+    valueEl.dataset.size = len > 12 ? "s" : len > 9 ? "m" : "l";
+  }
+
+  function reset() {
+    current = "0"; previous = null; operator = null;
+    waiting = false; justEvaluated = false; error = false; historyText = "";
+  }
+
+  function showError() {
+    reset();
+    current = "Can't divide by 0";
+    error = true;
+    render();
+  }
+
+  // Button actions
+  function pressDigit(d) {
+    if (error) reset();
+    if (waiting || justEvaluated) {
+      if (justEvaluated) historyText = "";
+      current = d;
+      waiting = false;
+      justEvaluated = false;
+    } else if (current === "0") {
+      current = d;
+    } else if (current.replace(/[-.]/g, "").length < 12) {
+      current += d;
+    }
+    render();
+  }
+
+  function pressDecimal() {
+    if (error) reset();
+    if (waiting || justEvaluated) {
+      if (justEvaluated) historyText = "";
+      current = "0.";
+      waiting = false;
+      justEvaluated = false;
+    } else if (!current.includes(".")) {
+      current += ".";
+    }
+    render();
+  }
+
+  function pressOperator(op) {
+    if (error) return;
+    if (operator && !waiting) {
+      // Chained math like 2 + 3 + 4: finish the first step before starting the next
+      const result = calculate(previous, parseFloat(current), operator);
+      if (result === null) return showError();
+      previous = result;
+      current = format(result);
+    } else if (!operator) {
+      previous = parseFloat(current);
+    }
+    operator = op;
+    waiting = true;
+    justEvaluated = false;
+    historyText = format(previous) + " " + SYMBOL[op];
+    render();
+  }
+
+  function pressEquals() {
+    if (error || operator === null) return;
+    const b = parseFloat(current);
+    const result = calculate(previous, b, operator);
+    if (result === null) return showError();
+    historyText = format(previous) + " " + SYMBOL[operator] + " " + format(b) + " =";
+    current = format(result);
+    previous = null;
+    operator = null;
+    waiting = false;
+    justEvaluated = true;
+    render();
+  }
+
+  function pressBackspace() {
+    if (error || waiting || justEvaluated) return;
+    current = current.length <= 1 || (current.length === 2 && current[0] === "-")
+      ? "0"
+      : current.slice(0, -1);
+    render();
+  }
+
+  // Listen for clicks on any button (one listener for the whole grid)
+  document.querySelector(".keys").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const { digit, op, action } = btn.dataset;
+    if (digit !== undefined) pressDigit(digit);
+    else if (op) pressOperator(op);
+    else if (action === "decimal") pressDecimal();
+    else if (action === "equals") pressEquals();
+    else if (action === "backspace") pressBackspace();
+    else if (action === "clear") { reset(); render(); }
+  });
+
+  // Bonus: keyboard support
+  document.addEventListener("keydown", (e) => {
+    const k = e.key;
+    if (k >= "0" && k <= "9") pressDigit(k);
+    else if (k === ".") pressDecimal();
+    else if (k === "+" || k === "-" || k === "*" || k === "/") { e.preventDefault(); pressOperator(k); }
+    else if (k === "Enter" || k === "=") { e.preventDefault(); pressEquals(); }
+    else if (k === "Backspace") pressBackspace();
+    else if (k === "Escape") { reset(); render(); }
+  });
+
+  render();
+</script>
+</body>
+</html>
